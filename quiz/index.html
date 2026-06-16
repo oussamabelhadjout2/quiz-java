@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>اختبار المعرفة العامة</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/dist/tabler-icons.min.css" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: #f5f5f7; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 1rem; }
+    #quiz-root { width: 100%; max-width: 600px; direction: rtl; }
+    .q-header { display: flex; align-items: center; gap: 16px; margin-bottom: 1.5rem; }
+    .q-title { font-size: 15px; font-weight: 500; color: #1a1a1a; flex: 1; }
+    .timer-ring { position: relative; width: 48px; height: 48px; flex-shrink: 0; }
+    .timer-ring svg { transform: rotate(-90deg); }
+    .timer-ring .ring-bg { fill: none; stroke: #e0e0e0; stroke-width: 3; }
+    .timer-ring .ring-fill { fill: none; stroke-width: 3; stroke-linecap: round; transition: stroke-dashoffset 0.9s linear, stroke 0.3s; }
+    .timer-val { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 500; color: #1a1a1a; }
+    .progress-bar-wrap { height: 4px; background: #e0e0e0; border-radius: 99px; margin-bottom: 1.5rem; overflow: hidden; }
+    .progress-bar-fill { height: 100%; background: #534AB7; border-radius: 99px; transition: width 0.4s ease; }
+    .progress-label { font-size: 12px; color: #666; text-align: left; margin-bottom: 6px; }
+    .question-card { background: #fff; border: 1px solid #e8e8e8; border-radius: 12px; padding: 1.5rem; margin-bottom: 1rem; }
+    .question-card.fade-in { animation: fadeIn 0.3s ease forwards; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
+    .question-num { font-size: 11px; font-weight: 500; color: #888; letter-spacing: 0.04em; margin-bottom: 10px; }
+    .question-text { font-size: 17px; font-weight: 500; color: #1a1a1a; line-height: 1.6; margin-bottom: 1.25rem; }
+    .answer-grid { display: flex; flex-direction: column; gap: 8px; }
+    .answer-btn { background: #f5f5f7; border: 1px solid #e0e0e0; border-radius: 8px; padding: 12px 16px; text-align: right; font-size: 14px; color: #1a1a1a; cursor: pointer; display: flex; align-items: center; gap: 10px; transition: background 0.15s, border-color 0.15s, transform 0.1s; width: 100%; font-family: inherit; }
+    .answer-btn:hover:not(:disabled) { background: #ebebeb; border-color: #ccc; }
+    .answer-btn:active:not(:disabled) { transform: scale(0.99); }
+    .answer-btn.selected { border-color: #534AB7; background: #EEEDFE; color: #3C3489; }
+    .answer-btn.correct { border-color: #0F6E56; background: #E1F5EE; color: #085041; }
+    .answer-btn.incorrect { border-color: #993C1D; background: #FAECE7; color: #712B13; animation: shake 0.4s ease; }
+    .answer-btn:disabled { cursor: default; }
+    @keyframes shake { 0%,100% { transform: translateX(0); } 20% { transform: translateX(-5px); } 40% { transform: translateX(5px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(4px); } }
+    .opt-letter { width: 28px; height: 28px; border-radius: 50%; border: 1px solid #ccc; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 500; flex-shrink: 0; color: #666; transition: background 0.15s, border-color 0.15s; margin-right: auto; }
+    .answer-btn.selected .opt-letter { background: #534AB7; border-color: #534AB7; color: #fff; }
+    .answer-btn.correct .opt-letter { background: #0F6E56; border-color: #0F6E56; color: #fff; }
+    .answer-btn.incorrect .opt-letter { background: #993C1D; border-color: #993C1D; color: #fff; }
+    .feedback-toast { display: none; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 8px; font-size: 13px; font-weight: 500; margin-top: 10px; }
+    .feedback-toast.show { display: flex; animation: fadeIn 0.2s ease; }
+    .feedback-toast.correct { background: #E1F5EE; color: #085041; border: 1px solid #5DCAA5; }
+    .feedback-toast.incorrect { background: #FAECE7; color: #712B13; border: 1px solid #F0997B; }
+    .next-btn { width: 100%; padding: 13px; background: #534AB7; color: #fff; border: none; border-radius: 8px; font-size: 15px; font-weight: 500; cursor: pointer; transition: background 0.15s, transform 0.1s, opacity 0.15s; margin-top: 1rem; display: flex; align-items: center; justify-content: center; gap: 8px; font-family: inherit; }
+    .next-btn:disabled { opacity: 0.35; cursor: default; }
+    .next-btn:hover:not(:disabled) { background: #3C3489; }
+    .next-btn:active:not(:disabled) { transform: scale(0.99); }
+    .result-screen { background: #fff; border: 1px solid #e8e8e8; border-radius: 12px; padding: 2rem; text-align: center; animation: fadeIn 0.4s ease; position: relative; overflow: hidden; }
+    .score-circle { width: 96px; height: 96px; border-radius: 50%; margin: 0 auto 1.25rem; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 3px solid #534AB7; background: #EEEDFE; }
+    .score-num { font-size: 28px; font-weight: 500; color: #3C3489; line-height: 1; }
+    .score-denom { font-size: 13px; color: #534AB7; }
+    .result-title { font-size: 22px; font-weight: 500; color: #1a1a1a; margin-bottom: 8px; }
+    .result-msg { font-size: 14px; color: #666; margin-bottom: 1.5rem; line-height: 1.6; }
+    .restart-btn { padding: 12px 28px; background: #534AB7; color: #fff; border: none; border-radius: 8px; font-size: 15px; font-weight: 500; cursor: pointer; transition: background 0.15s; margin-left: 8px; font-family: inherit; }
+    .restart-btn:hover { background: #3C3489; }
+    .review-btn { padding: 12px 28px; background: transparent; color: #1a1a1a; border: 1px solid #ccc; border-radius: 8px; font-size: 15px; cursor: pointer; transition: background 0.15s; font-family: inherit; }
+    .review-btn:hover { background: #f5f5f7; }
+    .review-section { margin-top: 1.5rem; text-align: right; }
+    .review-item { border: 1px solid #e0e0e0; border-radius: 8px; padding: 12px 14px; margin-bottom: 8px; font-size: 13px; }
+    .review-item .rq { font-weight: 500; color: #1a1a1a; margin-bottom: 6px; }
+    .review-item .ra { display: flex; gap: 8px; flex-wrap: wrap; color: #666; }
+    .review-item.rv-correct { border-color: #5DCAA5; background: #E1F5EE; }
+    .review-item.rv-incorrect { border-color: #F0997B; background: #FAECE7; }
+    .review-item.rv-correct .rq { color: #085041; }
+    .review-item.rv-incorrect .rq { color: #712B13; }
+    canvas#confetti-canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+    .welcome-card { background: #fff; border: 1px solid #e8e8e8; border-radius: 12px; padding: 2.5rem; text-align: center; }
+    .welcome-icon { width: 64px; height: 64px; background: #EEEDFE; border-radius: 12px; display: flex; align-items: center; justify-content: center; margin: 0 auto 1.25rem; }
+    .welcome-icon i { font-size: 28px; color: #534AB7; }
+    .welcome-h { font-size: 22px; font-weight: 500; color: #1a1a1a; margin-bottom: 8px; }
+    .welcome-sub { font-size: 14px; color: #666; margin-bottom: 1.5rem; line-height: 1.6; }
+    .meta-pills { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; margin-bottom: 1.75rem; }
+    .meta-pill { background: #f5f5f7; border: 1px solid #e0e0e0; border-radius: 99px; padding: 5px 13px; font-size: 12px; color: #666; display: flex; align-items: center; gap: 5px; }
+    .meta-pill i { font-size: 14px; }
+    .start-btn { padding: 13px 36px; background: #534AB7; color: #fff; border: none; border-radius: 8px; font-size: 15px; font-weight: 500; cursor: pointer; transition: background 0.15s; display: inline-flex; align-items: center; gap: 8px; font-family: inherit; }
+    .start-btn:hover { background: #3C3489; }
+    .time-low .ring-fill { stroke: #D85A30 !important; }
+    .time-low .timer-val { color: #993C1D; }
+  </style>
+</head>
+<body>
+<div id="quiz-root"></div>
+<script>
+const QUESTIONS = [
+  { q: "ما هو أكبر كوكب في المجموعة الشمسية؟", opts: ["الأرض", "المريخ", "المشتري", "زحل"], ans: 2 },
+  { q: "من هو اللاعب الذي فاز بأكبر عدد من كرات ذهبية (Ballon d'Or)؟", opts: ["كريستيانو رونالدو", "ليونيل ميسي", "دييغو مارادونا", "بيليه"], ans: 1 },
+  { q: "في أي عام سقط جدار برلين؟", opts: ["1985", "1989", "1991", "1995"], ans: 1 },
+  { q: "ما هي عاصمة اليابان؟", opts: ["سول", "بكين", "طوكيو", "بانكوك"], ans: 2 },
+  { q: "من الذي رسم لوحة الموناليزا؟", opts: ["فان جوخ", "ليوناردو دا فينشي", "بابلو بيكاسو", "سلفادور دالي"], ans: 1 },
+  { q: "كم عدد اللاعبين في فريق كرة القدم على أرض الملعب؟", opts: ["9", "10", "11", "12"], ans: 2 },
+  { q: "ما هو العنصر الكيميائي الذي يرمز له بالرمز (O)؟", opts: ["الذهب", "الأكسجين", "الفضة", "الحديد"], ans: 1 },
+  { q: "في أي قارة تقع دولة البرازيل؟", opts: ["أفريقيا", "آسيا", "أوروبا", "أمريكا الجنوبية"], ans: 3 },
+  { q: "ما هي أطول نهر في العالم؟", opts: ["نهر الأمازون", "نهر النيل", "نهر المسيسيبي", "نهر يانغتسي"], ans: 1 },
+  { q: "ما هو أسرع حيوان بري في العالم؟", opts: ["الأسد", "الغزال", "الفهد", "الحصان"], ans: 2 }
+];
+
+const TIMER_SEC = 20;
+const CIRCUMFERENCE = 2 * Math.PI * 20;
+const LETTERS = ['أ', 'ب', 'ج', 'د'];
+
+let state = { screen: 'welcome', questions: [], qi: 0, selected: null, answered: false, score: 0, timer: TIMER_SEC, timerInterval: null, results: [], showReview: false };
+
+function shuffle(arr) { return [...arr].sort(() => Math.random() - 0.5); }
+
+function render() {
+  const root = document.getElementById('quiz-root');
+  if (state.screen === 'welcome') root.innerHTML = renderWelcome();
+  else if (state.screen === 'quiz') root.innerHTML = renderQuiz();
+  else root.innerHTML = renderResult();
+  attachEvents();
+}
+
+function renderWelcome() {
+  return `<div class="welcome-card">
+    <div class="welcome-icon"><i class="ti ti-world"></i></div>
+    <p class="welcome-h">اختبار المعرفة العامة</p>
+    <p class="welcome-sub">10 أسئلة متنوعة في الجغرافيا والتاريخ والعلوم والرياضة. لديك 20 ثانية للإجابة عن كل سؤال.</p>
+    <div class="meta-pills">
+      <span class="meta-pill"><i class="ti ti-help-circle"></i> 10 أسئلة</span>
+      <span class="meta-pill"><i class="ti ti-clock"></i> 20 ثانية لكل سؤال</span>
+      <span class="meta-pill"><i class="ti ti-award"></i> تقييم فوري</span>
+    </div>
+    <button class="start-btn" id="start-btn"><i class="ti ti-player-play"></i> ابدأ الاختبار</button>
+  </div>`;
+}
+
+function renderQuiz() {
+  const q = state.questions[state.qi];
+  const prog = (state.qi / state.questions.length) * 100;
+  const timeRatio = state.timer / TIMER_SEC;
+  const offset = CIRCUMFERENCE * (1 - timeRatio);
+  const strokeColor = state.timer <= 5 ? '#D85A30' : '#534AB7';
+  const timerClass = state.timer <= 5 ? 'time-low' : '';
+
+  return `<div class="q-header">
+    <span class="q-title">اختبار المعرفة العامة</span>
+    <div class="timer-ring ${timerClass}">
+      <svg width="48" height="48" viewBox="0 0 48 48">
+        <circle class="ring-bg" cx="24" cy="24" r="20"/>
+        <circle class="ring-fill" cx="24" cy="24" r="20" stroke="${strokeColor}" stroke-dasharray="${CIRCUMFERENCE}" stroke-dashoffset="${offset}"/>
+      </svg>
+      <span class="timer-val">${state.timer}s</span>
+    </div>
+  </div>
+  <div class="progress-label">السؤال ${state.qi + 1} من ${state.questions.length}</div>
+  <div class="progress-bar-wrap">
+    <div class="progress-bar-fill" style="width:${prog}%"></div>
+  </div>
+  <div class="question-card fade-in">
+    <p class="question-num">السؤال ${state.qi + 1}</p>
+    <p class="question-text">${q.q}</p>
+    <div class="answer-grid">
+      ${q.opts.map((opt,i) => {
+        let cls = '';
+        if (state.answered) {
+          if (i === q.ans) cls = 'correct';
+          else if (i === state.selected && i !== q.ans) cls = 'incorrect';
+        } else if (i === state.selected) cls = 'selected';
+        return `<button class="answer-btn ${cls}" data-idx="${i}" ${state.answered?'disabled':''}>
+          <span>${opt}</span>
+          <span class="opt-letter">${LETTERS[i]}</span>
+        </button>`;
+      }).join('')}
+    </div>
+    ${state.answered ? `<div class="feedback-toast show ${state.selected===q.ans?'correct':'incorrect'}">
+      <i class="ti ${state.selected===q.ans?'ti-circle-check':'ti-circle-x'}"></i>
+      <span>${state.selected===q.ans ? 'إجابة صحيحة! 🎉' : `إجابة خاطئة — الإجابة الصحيحة: ${q.opts[q.ans]}`}</span>
+    </div>` : ''}
+  </div>
+  <button class="next-btn" id="next-btn" ${!state.answered?'disabled':''}>
+    <i class="ti ti-arrow-left"></i>
+    ${state.qi < state.questions.length-1 ? 'السؤال التالي' : 'عرض النتيجة'}
+  </button>`;
+}
+
+function renderResult() {
+  const pct = Math.round((state.score / state.questions.length) * 100);
+  let msg = '';
+  if (pct >= 90) msg = 'ممتاز! معلوماتك العامة رائعة جداً 🏆';
+  else if (pct >= 70) msg = 'أحسنت! نتيجة جيدة جداً مع بعض النقاط لتحسينها 🎉';
+  else if (pct >= 50) msg = 'جيد! تابع التعلم وستتحسن نتيجتك 💪';
+  else msg = 'لا تستسلم! المعرفة تكتسب بالمثابرة والقراءة 📚';
+
+  const reviewHtml = state.showReview ? `<div class="review-section">${state.results.map((r,i) => {
+    const q = state.questions[i];
+    return `<div class="review-item ${r.correct?'rv-correct':'rv-incorrect'}">
+      <p class="rq"><i class="ti ${r.correct?'ti-circle-check':'ti-circle-x'}"></i> ${q.q}</p>
+      <div class="ra">
+        <span>إجابتك: <strong>${r.chosen!==-1 ? q.opts[r.chosen] : 'انتهى الوقت'}</strong></span>
+        ${!r.correct ? `<span>· الصحيحة: <strong>${q.opts[q.ans]}</strong></span>` : ''}
+      </div>
+    </div>`;
+  }).join('')}</div>` : '';
+
+  return `<div class="result-screen" id="result-wrap">
+    <canvas id="confetti-canvas"></canvas>
+    <div class="score-circle">
+      <span class="score-num">${state.score}</span>
+      <span class="score-denom">/ ${state.questions.length}</span>
+    </div>
+    <p class="result-title">${msg}</p>
+    <p class="result-msg">لقد أجبت بشكل صحيح على ${state.score} من أصل ${state.questions.length} أسئلة (${pct}%)</p>
+    <div>
+      <button class="restart-btn" id="restart-btn">إعادة الاختبار</button>
+      <button class="review-btn" id="review-btn">${state.showReview ? 'إخفاء المراجعة' : 'مراجعة الإجابات'}</button>
+    </div>
+    ${reviewHtml}
+  </div>`;
+}
+
+function startTimer() {
+  clearInterval(state.timerInterval);
+  state.timer = TIMER_SEC;
+  state.timerInterval = setInterval(() => {
+    state.timer--;
+    if (state.timer <= 0) {
+      clearInterval(state.timerInterval);
+      if (!state.answered) {
+        state.answered = true;
+        state.selected = -1;
+        state.results.push({ correct: false, chosen: -1 });
+      }
+    }
+    render();
+  }, 1000);
+}
+
+function attachEvents() {
+  const startBtn = document.getElementById('start-btn');
+  if (startBtn) startBtn.onclick = () => {
+    state.questions = shuffle(QUESTIONS);
+    state.qi = 0; state.score = 0; state.results = []; state.selected = null; state.answered = false;
+    state.screen = 'quiz';
+    render(); startTimer();
+  };
+
+  document.querySelectorAll('.answer-btn').forEach(btn => {
+    btn.onclick = () => {
+      if (state.answered) return;
+      const idx = parseInt(btn.dataset.idx);
+      state.selected = idx;
+      state.answered = true;
+      clearInterval(state.timerInterval);
+      const correct = idx === state.questions[state.qi].ans;
+      if (correct) state.score++;
+      state.results.push({ correct, chosen: idx });
+      render();
+    };
+  });
+
+  const nextBtn = document.getElementById('next-btn');
+  if (nextBtn) nextBtn.onclick = () => {
+    if (state.qi < state.questions.length - 1) {
+      state.qi++; state.selected = null; state.answered = false;
+      render(); startTimer();
+    } else {
+      clearInterval(state.timerInterval);
+      state.screen = 'result';
+      render();
+      const pct = Math.round((state.score / state.questions.length) * 100);
+      if (pct >= 70) setTimeout(launchConfetti, 300);
+    }
+  };
+
+  const restartBtn = document.getElementById('restart-btn');
+  if (restartBtn) restartBtn.onclick = () => { state.screen = 'welcome'; state.showReview = false; render(); };
+
+  const reviewBtn = document.getElementById('review-btn');
+  if (reviewBtn) reviewBtn.onclick = () => {
+    state.showReview = !state.showReview; render();
+    const pct = Math.round((state.score / state.questions.length) * 100);
+    if (pct >= 70) setTimeout(launchConfetti, 100);
+  };
+}
+
+function launchConfetti() {
+  const canvas = document.getElementById('confetti-canvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const wrap = document.getElementById('result-wrap');
+  canvas.width = wrap.offsetWidth; canvas.height = wrap.offsetHeight;
+  const colors = ['#7F77DD','#1D9E75','#EF9F27','#D4537E','#378ADD','#D85A30'];
+  const particles = Array.from({length: 80}, () => ({
+    x: Math.random() * canvas.width, y: Math.random() * -canvas.height * 0.5 - 20,
+    r: Math.random() * 5 + 3, color: colors[Math.floor(Math.random() * colors.length)],
+    vy: Math.random() * 2 + 1.5, vx: (Math.random() - 0.5) * 2,
+    rot: Math.random() * 360, rv: (Math.random() - 0.5) * 6
+  }));
+  let frame;
+  function draw() {
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    particles.forEach(p => {
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot * Math.PI / 180);
+      ctx.fillStyle = p.color; ctx.globalAlpha = 0.85;
+      ctx.fillRect(-p.r, -p.r/2, p.r*2, p.r); ctx.restore();
+      p.x += p.vx; p.y += p.vy; p.rot += p.rv;
+    });
+    if (particles.some(p => p.y < canvas.height + 20)) frame = requestAnimationFrame(draw);
+  }
+  cancelAnimationFrame(frame); draw();
+}
+
+render();
+</script>
+</body>
+</html>
